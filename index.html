@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IOS AI Phone V8 - Ultimate Chat</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            /* 基础外观 */
+            --glass-bg: rgba(255, 255, 255, 0.15);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --glass-blur: 15px;
+            --radius-md: 20px;
+            --dock-height: 90px;
+            --phone-width: 380px;
+            --screen-padding: 20px;
+            
+            /* 可自定义变量 (美化App控制) */
+            --accent-color: #34c759; /* 强调色，默认绿 */
+            --bubble-user: #95ec69;   /* 用户气泡色 */
+            --bubble-char: #ffffff;   /* 角色气泡色 */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            background-color: #1a1a1a;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: -apple-system, BlinkMacSystemFont, "San Francisco", "Helvetica Neue", sans-serif;
+            overflow: hidden;
+        }
+
+        /* SVG */
+        .svg-icon { width: 24px; height: 24px; fill: currentColor; cursor: pointer; }
+
+        /* Phone Frame */
+        .phone-frame {
+            width: var(--phone-width);
+            height: 680px;
+            background: #000;
+            border-radius: 50px;
+            border: 8px solid #333;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        /* Wallpaper */
+        .wallpaper {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('https://i.postimg.cc/Rh7VgRhc/IMG-0141.jpg');
+            background-size: cover; background-position: center;
+            z-index: 0; 
+            transition: background-image 0.5s ease;
+        }
+        .wallpaper::after { content: ''; position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.2); pointer-events: none; }
+
+        /* Status Bar */
+        .status-bar {
+            position: absolute; top: 15px; width: 100%; padding: 0 25px;
+            display: flex; justify-content: space-between; color: #fff;
+            font-size: 14px; font-weight: 600; 
+            z-index: 6000; pointer-events: none;
+        }
+
+        /* Dynamic Island */
+        .dynamic-island {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            width: 120px; height: 35px; background: #000; border-radius: 20px;
+            z-index: 6001; 
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex; align-items: center; justify-content: center; overflow: hidden;
+            padding: 0 15px; cursor: pointer;
+        }
+        .island-online-status { display: flex; align-items: center; gap: 6px; color: #fff; font-size: 12px; font-weight: 500; }
+        .online-dot { width: 6px; height: 6px; background-color: #fff; border-radius: 50%; animation: blink 2s infinite ease-in-out; }
+        @keyframes blink { 0%, 100% { opacity: 1; box-shadow: 0 0 0px rgba(255,255,255, 0); } 50% { opacity: 0.4; box-shadow: 0 0 5px rgba(255,255,255, 0.8);} }
+        .dynamic-island.playing .island-online-status, .dynamic-island.expanded .island-online-status { display: none; }
+        
+        .island-wave { display: none; height: 20px; gap: 3px; align-items: flex-end; }
+        .dynamic-island.playing:not(.expanded) .island-wave { display: flex; justify-content: space-between; }
+        .bar { width: 3px; background: #ffffff; border-radius: 2px; animation: equalizer 1s infinite ease-in-out; }
+        .bar:nth-child(1) { animation-delay: 0.1s; height: 10px; }
+        .bar:nth-child(2) { animation-delay: 0.2s; height: 15px; }
+        .bar:nth-child(3) { animation-delay: 0.3s; height: 8px; }
+        @keyframes equalizer { 0%, 100% { height: 8px; } 50% { height: 18px; } }
+
+        /* Dynamic Island Expanded */
+        .dynamic-island.expanded {
+            width: 340px; height: 100px; border-radius: 40px; top: 15px;
+            padding: 0 20px; justify-content: space-between; align-items: center;
+        }
+        .island-content { display: none; width: 100%; height: 100%; color: #fff; }
+        .dynamic-island.expanded .island-content { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .dynamic-island.expanded .island-cover { width: 60px; height: 60px; border-radius: 12px; object-fit: cover; }
+        .dynamic-island.expanded .island-text { flex: 1; text-align: left; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+        .dynamic-island.expanded .island-title { font-size: 15px; font-weight: bold; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dynamic-island.expanded .island-artist { font-size: 12px; color: #aaa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dynamic-island.expanded .island-controls { display: flex; gap: 15px; align-items: center; font-size: 20px; }
+
+        /* Screen Content (Home) */
+        .screen-content {
+            position: relative; z-index: 10; height: 100%;
+            padding: 90px var(--screen-padding) 100px var(--screen-padding);
+            overflow-y: auto; scrollbar-width: none;
+        }
+        .screen-content::-webkit-scrollbar { display: none; }
+        [contenteditable]:focus { outline: none; border-bottom: 1px dashed rgba(255,255,255,0.8); background: rgba(0,0,0,0.2); }
+
+        /* Widgets */
+        .widget-user {
+            width: 100%; height: 220px; background: transparent; border: none;
+            margin-bottom: 40px; position: relative; display: flex; flex-direction: column; align-items: center;
+        }
+        .user-bg {
+            width: 100%; height: 140px; background-size: cover; background-position: center; background-color: transparent;
+            border-radius: var(--radius-md);
+            -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+            mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+            position: absolute; top: 0; z-index: 1;
+        }
+        .user-avatar {
+            width: 60px; height: 60px; border-radius: 50%; border: 2px solid #fff;
+            background-size: cover; background-position: center; background-color: #ccc;
+            z-index: 2; box-shadow: 0 5px 15px rgba(0,0,0,0.3); margin-top: 100px;
+        }
+        .user-info { width: 100%; text-align: center; color: #fff; z-index: 3; margin-top: 15px; }
+        .user-name { font-size: 13px; font-weight: bold; margin-bottom: 6px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); } 
+        .user-bio { font-size: 10px; color: #eee; opacity: 0.8; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+
+        .middle-section { 
+            display: flex; justify-content: space-between; gap: 15px; margin-bottom: 20px; 
+            align-items: center; 
+        }
+        
+        .widget-anniversary {
+            width: 48%; height: 120px;
+            background: var(--glass-bg); backdrop-filter: blur(var(--glass-blur));
+            border-radius: var(--radius-md); border: 1px solid var(--glass-border);
+            padding: 15px; color: #fff; display: flex; flex-direction: column;
+            justify-content: space-between; background-size: cover; background-position: center;
+            position: relative; overflow: hidden;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        .widget-anniversary::before { content: ''; position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.4); z-index: 0; }
+        .anni-content { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+        .anni-title { font-size: 14px; font-weight: 500; }
+        .anni-days { font-size: 32px; font-weight: bold; cursor: pointer;}
+        .anni-days span { font-size: 12px; font-weight: normal; margin-left: 2px; }
+
+        .app-grid-box { width: 48%; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 15px; }
+        .app-icon-container { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; cursor: pointer; }
+        .app-icon {
+            width: 55px; height: 55px; border-radius: 14px; background-size: cover;
+            display: flex; justify-content: center; align-items: center; color: white;
+            font-size: 22px; margin-bottom: 5px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            position: relative; transition: transform 0.1s;
+        }
+        .app-icon:active { transform: scale(0.95); }
+        .app-icon::after { content: ''; position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.3); border-radius: 14px; }
+        .app-icon i { position: relative; z-index: 2; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .app-name { font-size: 10px; color: #fff; font-weight: 500; }
+
+        .dock {
+            position: absolute; bottom: 20px; left: 20px; right: 20px; height: var(--dock-height);
+            background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(20px);
+            border-radius: 30px; display: flex; justify-content: space-around;
+            align-items: center; padding: 0 10px; border: 1px solid rgba(255,255,255,0.1); z-index: 900;
+        }
+
+        /* --- Generic App Screen & Overlays --- */
+        .app-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0, 0, 0, 0.6); 
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            z-index: 2000;
+            display: flex; flex-direction: column; transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            transform: translateY(100%); padding-top: 50px; color: white;
+        }
+        .app-screen.active { transform: translateY(0); }
+        
+        .app-header {
+            padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; 
+            border-bottom: 1px solid rgba(255,255,255,0.1); 
+            background: rgba(255,255,255,0.05);
+            position: relative; z-index: 10; height: 60px; min-height: 60px;
+        }
+        .header-title { font-weight: bold; font-size: 17px; }
+        .header-btn { color: #fff; font-size: 20px; cursor: pointer; display: flex; align-items: center; gap: 5px; width: 40px; justify-content: flex-start; }
+        .header-icon-btn { font-size: 20px; color: #fff; cursor: pointer; margin-left: 15px; }
+
+        .app-body { flex: 1; overflow-y: auto; padding: 20px; position: relative; }
+        .app-body::-webkit-scrollbar { display: none; }
+
+        /* General Module Card */
+        .module-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px; padding: 25px 20px; margin-bottom: 15px;
+            display: flex; align-items: center; justify-content: space-between;
+            cursor: pointer; transition: transform 0.2s; backdrop-filter: blur(5px);
+        }
+        .module-card:active { transform: scale(0.98); background: rgba(255,255,255,0.15); }
+        .module-icon { width: 45px; height: 45px; background: rgba(255,255,255,0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff; margin-right: 15px; }
+        .module-text h3 { font-size: 16px; margin-bottom: 5px; }
+        .module-text p { font-size: 12px; color: #bbb; }
+        
+        /* Editor/Forms */
+        .editor-container { display: none; flex-direction: column; height: 100%; }
+        .editor-container.show { display: flex; }
+        .editor-textarea {
+            flex: 1; width: 100%; background: transparent; border: none; 
+            color: #eee; font-size: 16px; line-height: 1.6; resize: none; outline: none;
+            padding: 10px 0; font-family: inherit; text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+        .form-group { margin-bottom: 20px; }
+        .form-label { display: block; margin-bottom: 8px; font-size: 14px; color: #aaa; }
+        .form-input { 
+            width: 100%; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2); 
+            color: #fff; padding: 12px; border-radius: 10px; outline: none; font-size: 14px;
+        }
+        .form-input[type="color"] { padding: 5px; height: 45px; }
+
+        /* --- Beautify App Specifics --- */
+        .color-preview { width: 100%; height: 50px; border-radius: 10px; margin-bottom: 10px; border: 2px solid rgba(255,255,255,0.2); }
+        
+        /* --- Chat App Specifics --- */
+        /* Tab Bar */
+        .chat-tab-bar {
+            height: 60px; background: rgba(30,30,30,0.9); border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex; justify-content: space-around; align-items: center;
+        }
+        .chat-tab-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #888; font-size: 10px; cursor: pointer;}
+        .chat-tab-item i { font-size: 20px; margin-bottom: 4px; }
+        .chat-tab-item.active { color: var(--accent-color); }
+
+        /* Contacts List */
+        .contact-item { display: flex; align-items: center; padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer; }
+        .contact-avatar { width: 50px; height: 50px; border-radius: 10px; margin-right: 15px; background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.1); }
+        .contact-info { flex: 1; }
+        .contact-name { font-size: 16px; font-weight: 600; color: #fff; margin-bottom: 4px; }
+        .contact-msg { font-size: 13px; color: #aaa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;}
+        .contact-time { font-size: 11px; color: #666; }
+
+        /* Chat Room (Sub-View) */
+        .chat-room {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #111; z-index: 5000;
+            display: flex; flex-direction: column;
+            transform: translateX(100%); transition: transform 0.3s ease;
+        }
+        .chat-room.active { transform: translateX(0); }
+        /* 聊天背景可以是图片 */
+        .chat-bg-layer { position: absolute; top:0; left:0; width:100%; height:100%; background-size: cover; background-position: center; opacity: 0.5; z-index: 0; pointer-events: none;}
+        
+        .chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 15px; position: relative; z-index: 2; }
+        .message-row { display: flex; align-items: flex-start; max-width: 85%; }
+        .message-row.char { align-self: flex-start; }
+        .message-row.user { align-self: flex-end; flex-direction: row-reverse; }
+        .chat-avatar-small { width: 40px; height: 40px; border-radius: 6px; flex-shrink: 0; background-size: cover; }
+        .message-row.char .chat-avatar-small { margin-right: 10px; }
+        .message-row.user .chat-avatar-small { margin-left: 10px; }
+        .chat-bubble {
+            padding: 10px 14px; border-radius: 8px; font-size: 15px; line-height: 1.5; word-wrap: break-word; position: relative; max-width: 100%;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+        .message-row.char .chat-bubble { background: var(--bubble-char); color: #000; border-top-left-radius: 2px; }
+        .message-row.user .chat-bubble { background: var(--bubble-user); color: #000; border-top-right-radius: 2px; }
+
+        .chat-input-area {
+            background: rgba(30,30,30,0.95); padding: 10px; border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex; align-items: center; gap: 10px; position: relative; z-index: 10;
+        }
+        .chat-input { flex: 1; background: #fff; border-radius: 5px; border: none; padding: 10px; font-size: 15px; outline: none; }
+        .chat-send-btn { width: 35px; height: 35px; background: var(--accent-color); border-radius: 5px; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; }
+
+        /* Moments */
+        .moments-header { position: relative; width: 100%; height: 260px; margin-bottom: 40px; }
+        .moments-cover { width: 100%; height: 260px; object-fit: cover; background: #333; }
+        .moments-user { position: absolute; bottom: -20px; right: 20px; display: flex; align-items: flex-end; gap: 10px; }
+        .moments-name { color: #fff; font-weight: bold; text-shadow: 0 1px 2px rgba(0,0,0,0.8); margin-bottom: 30px; }
+        .moments-avatar { width: 70px; height: 70px; border-radius: 10px; border: 2px solid #fff; background: #ccc; background-size: cover; }
+        .moments-feed { padding: 0 20px; }
+
+        /* Music Player (Pure Black) */
+        .playlist { flex: 1; overflow-y: auto; padding: 0 20px; scrollbar-width: none;}
+        .song-item { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.1); cursor: pointer; }
+        .song-cover-small { width: 45px; height: 45px; border-radius: 8px; margin-right: 15px; background: rgba(255,255,255,0.1); object-fit: cover;}
+        .song-info { flex: 1; }
+        .song-info h4 { font-size: 14px; margin-bottom: 4px; }
+        .song-info p { font-size: 12px; color: #bbb; }
+        .song-delete { color: #aaa; padding: 5px; font-size: 14px; }
+        .add-song-btn { position: fixed; bottom: 110px; right: 25px; background: #fff; width: 50px; height: 50px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 24px; box-shadow: 0 5px 15px rgba(0,0,0,0.4); z-index: 10; cursor: pointer; color: #000; transition: opacity 0.2s; }
+        .add-song-btn.hidden { opacity: 0; pointer-events: none; }
+
+        .player-view {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            /* 纯黑背景 */
+            background: #000000; 
+            z-index: 2005; 
+            display: flex; flex-direction: column; align-items: center;
+            padding: 60px 20px 30px; transform: translateY(100%); transition: transform 0.3s ease-in-out;
+        }
+        .player-view.show { transform: translateY(0); }
+        .cd-wrapper { width: 260px; height: 260px; margin: 30px 0; position: relative; display: flex; justify-content: center; align-items: center;}
+        .cd-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; box-shadow: 0 0 40px rgba(255,255,255,0.1); animation: rotate 20s linear infinite; animation-play-state: paused; border: 8px solid rgba(30,30,30,1); }
+        .cd-img.playing { animation-play-state: running; }
+        @keyframes rotate { from{transform: rotate(0deg);} to{transform: rotate(360deg);} }
+        .player-controls { width: 100%; margin-top: auto; padding-bottom: 20px; }
+        .track-info { text-align: left; margin-bottom: 25px; padding: 0 10px;}
+        .track-title { font-size: 24px; font-weight: bold; margin-bottom: 5px; }
+        .track-artist { color: #ccc; font-size: 16px; }
+        .progress-container { width: 100%; margin-bottom: 25px; padding: 0 10px;}
+        .progress-bar-bg { width: 100%; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; position: relative; cursor: pointer; overflow: hidden;}
+        .progress-bar-fill { height: 100%; background: #fff; width: 0%; border-radius: 2px; transition: width 0.1s linear; }
+        .time-labels { display: flex; justify-content: space-between; font-size: 11px; color: #aaa; margin-top: 8px; }
+        .btn-group { display: flex; justify-content: space-between; align-items: center; font-size: 28px; padding: 0 20px; }
+        .play-pause-btn { font-size: 55px; }
+        .control-btn { cursor: pointer; color: #fff; transition: transform 0.1s; }
+        .control-btn:active { transform: scale(0.9); opacity: 0.8; }
+
+        /* Modals */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 7000; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .modal.active { display: flex; }
+        .modal-content { background: rgba(30,30,30,0.9); padding: 25px; border-radius: 25px; width: 320px; color: #fff; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(15px); }
+        .modal-content input, .modal-content textarea { width: 100%; margin-bottom: 12px; padding: 12px; background: rgba(255,255,255,0.1); border: none; color: #fff; border-radius: 10px; outline: none; font-family: inherit;}
+        .modal-btn { padding: 10px 20px; border-radius: 10px; border: none; cursor: pointer; margin-left: 10px; font-weight: bold; transition: opacity 0.2s;}
+        .btn-cancel { background: rgba(255,255,255,0.2); color: #fff; }
+        .btn-save { background: var(--accent-color); color: #fff; }
+
+        /* Toast */
+        .toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.7); color: white; padding: 15px 25px; border-radius: 25px; z-index: 8000; pointer-events: none; opacity: 0; transition: opacity 0.3s; font-size: 14px; backdrop-filter: blur(10px); text-align: center; width: max-content; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .toast.show { opacity: 1; }
+        
+        #txtImportInput, #chatBgUploadInput, #chatAvatarUploadInput, #momentsBgInput { display: none; }
+    </style>
+</head>
+<body>
+
+<svg style="display: none;">
+    <symbol id="icon-loop" viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></symbol>
+</svg>
+
+<div class="toast" id="toastMsg">已保存</div>
+<input type="file" id="txtImportInput" accept=".txt">
+<input type="file" id="chatBgUploadInput" accept="image/*">
+<input type="file" id="chatAvatarUploadInput" accept="image/*">
+<input type="file" id="momentsBgInput" accept="image/*">
+
+<div class="phone-frame">
+    <div class="wallpaper" id="wallpaper"></div>
+
+    <div class="status-bar">
+        <span id="clock">12:00</span>
+        <div style="display:flex; gap:6px;">
+            <i class="fas fa-signal" style="font-size: 12px;"></i>
+            <i class="fas fa-wifi" style="font-size: 12px;"></i>
+            <i class="fas fa-battery-full" style="font-size: 12px;"></i>
+        </div>
+    </div>
+
+    <div class="dynamic-island" id="dynamicIsland">
+        <div class="island-online-status"><div class="online-dot"></div><span>Online</span></div>
+        <div class="island-wave"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar" style="animation-delay: 0.15s; height: 12px;"></div><div class="bar" style="animation-delay: 0.25s; height: 6px;"></div></div>
+        <div class="island-content">
+            <img src="" class="island-cover" id="islandCover">
+            <div class="island-text"><div class="island-title" id="islandTitle">Song</div><div class="island-artist" id="islandArtist">Artist</div></div>
+            <div class="island-controls">
+                <i class="fas fa-play control-btn" id="islandPlayBtn" onclick="togglePlay(event)"></i>
+                <i class="fas fa-forward control-btn" onclick="nextSong(event)"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="screen-content" id="homeScreen">
+        
+        <div class="widget-user">
+            <div class="user-bg" id="userBg" onclick="triggerUpload('bgUpload')"></div>
+            <div class="user-avatar" id="userAvatar" onclick="triggerUpload('avatarUpload')"></div>
+            <div class="user-info">
+                <div class="user-name" id="userName" contenteditable="true" spellcheck="false">User Name</div>
+                <div class="user-bio" id="userBio" contenteditable="true" spellcheck="false">Click text to edit bio...</div>
+            </div>
+        </div>
+
+        <div class="middle-section">
+            <div class="widget-anniversary" id="anniWidget" onclick="if(event.target === this || event.target.classList.contains('anni-content')) triggerUpload('anniBgUpload')">
+                <div class="anni-content">
+                    <div class="anni-title" id="anniTitle" contenteditable="true" spellcheck="false" onclick="event.stopPropagation()">相识</div>
+                    <div class="anni-days" onclick="openDatePicker(event)">0<span>天</span></div>
+                </div>
+            </div>
+            <div class="app-grid-box">
+                <div class="app-icon-container" onclick="openApp('memoryApp')"><div class="app-icon" style="background-image: url('https://i.postimg.cc/x16L2WV8/IMG_0588.jpg')"><i class="fas fa-brain"></i></div><span class="app-name">记忆</span></div>
+                <div class="app-icon-container" onclick="openApp('worldBookApp')"><div class="app-icon" style="background-image: url('https://i.postimg.cc/Mp91ShJc/IMG_0589.jpg')"><i class="fas fa-book"></i></div><span class="app-name">世界书</span></div>
+                <div class="app-icon-container" onclick="openApp('themeApp')"><div class="app-icon" style="background-image: url('https://i.postimg.cc/L8xjprFn/IMG_0590.jpg')"><i class="fas fa-paint-brush"></i></div><span class="app-name">美化</span></div>
+                <div class="app-icon-container" onclick="openApp('apiApp')"><div class="app-icon" style="background-image: url('https://i.postimg.cc/SxgchwbY/IMG_0591.jpg')"><i class="fas fa-code"></i></div><span class="app-name">API</span></div>
+            </div>
+        </div>
+
+        <div class="dock">
+            <div class="app-icon-container" onclick="openApp('chatApp')"><div class="app-icon" style="width:55px; height:55px; background-image: url('https://i.postimg.cc/13vDQL1N/IMG_0592.jpg')"><i class="fas fa-comment"></i></div></div>
+            <div class="app-icon-container"><div class="app-icon" style="width:55px; height:55px; background-image: url('https://i.postimg.cc/vZ05spw9/IMG_0594.jpg')"><i class="fas fa-camera-retro"></i></div></div>
+            <div class="app-icon-container"><div class="app-icon" style="width:55px; height:55px; background-image: url('https://i.postimg.cc/YCrQTtZh/IMG_0586.jpg')"><i class="fas fa-book-open"></i></div></div>
+            <div class="app-icon-container" onclick="openApp('musicAppScreen')"><div class="app-icon" style="width:55px; height:55px; background-image: url('https://i.postimg.cc/4xfpjXqz/IMG_0587.jpg')"><i class="fas fa-music"></i></div></div>
+        </div>
+    </div>
+
+    <div class="app-screen" id="memoryApp">
+        <div class="app-header">
+            <div class="header-btn" onclick="closeEditorOrApp('memoryApp')"><i class="fas fa-chevron-left"></i></div>
+            <div class="header-title">记忆核心</div>
+            <div class="header-btn" style="width: 40px;"></div>
+        </div>
+        <div class="app-body">
+            <div id="memoryMenu">
+                <div class="module-card" onclick="openEditor('memory', 'realtime')">
+                    <div style="display:flex; align-items:center;">
+                        <div class="module-icon"><i class="fas fa-bolt"></i></div>
+                        <div class="module-text"><h3>实时记忆</h3><p>API自动更新 / 手动记录</p></div>
+                    </div>
+                    <i class="fas fa-chevron-right" style="color:#aaa"></i>
+                </div>
+                <div class="module-card" onclick="openEditor('memory', 'initial')">
+                    <div style="display:flex; align-items:center;">
+                        <div class="module-icon"><i class="fas fa-fingerprint"></i></div>
+                        <div class="module-text"><h3>初始记忆</h3><p>角色基础设定与背景</p></div>
+                    </div>
+                    <i class="fas fa-chevron-right" style="color:#aaa"></i>
+                </div>
+            </div>
+            <div id="memoryEditorContainer" class="editor-container">
+                <div style="display:flex; justify-content: flex-end; gap: 15px; margin-bottom: 10px;">
+                    <i class="fas fa-file-import header-icon-btn" onclick="triggerTxtImport()" title="导入"></i>
+                    <i class="fas fa-file-export header-icon-btn" onclick="triggerTxtExport()" title="导出"></i>
+                    <i class="fas fa-save header-icon-btn" onclick="saveCurrentEditor()" title="保存"></i>
+                </div>
+                <textarea id="memoryTextarea" class="editor-textarea" placeholder="在此输入记忆内容..."></textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-screen" id="worldBookApp">
+        <div class="app-header">
+            <div class="header-btn" onclick="closeWBEditorOrApp()"><i class="fas fa-chevron-left"></i></div>
+            <div class="header-title" id="wbHeaderTitle">世界书书架</div>
+            <div class="header-btn" style="width: 40px;"></div>
+        </div>
+        <div class="app-body">
+             <div id="wbListContainer">
+                 <div id="wbList"></div>
+                 <div class="module-card add-card-btn" onclick="openCreateWBModal()">
+                     <div style="display:flex; align-items:center;">
+                         <i class="fas fa-plus" style="margin-right: 10px;"></i>
+                         <span>新建世界书</span>
+                     </div>
+                 </div>
+             </div>
+             <div id="wbEditorContainer" class="editor-container">
+                <div style="display:flex; justify-content: flex-end; gap: 15px; margin-bottom: 10px;">
+                    <i class="fas fa-file-import header-icon-btn" onclick="triggerTxtImport()" title="导入"></i>
+                    <i class="fas fa-file-export header-icon-btn" onclick="triggerTxtExport()" title="导出"></i>
+                    <i class="fas fa-save header-icon-btn" onclick="saveCurrentEditor()" title="保存"></i>
+                </div>
+                <textarea id="worldBookTextarea" class="editor-textarea" placeholder="在此撰写世界观设定..."></textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-screen" id="themeApp">
+        <div class="app-header">
+            <div class="header-btn" onclick="closeApp('themeApp')"><i class="fas fa-chevron-left"></i></div>
+            <div class="header-title">美化中心</div>
+            <div class="header-btn" style="width:40px;"></div>
+        </div>
+        <div class="app-body">
+            <div class="form-group">
+                <label class="form-label">更换全局壁纸</label>
+                <div class="module-card" onclick="triggerUpload('bgUpload')" style="justify-content:center;">
+                    <i class="fas fa-image" style="margin-right:10px;"></i> 上传新壁纸
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">主题色系 (Accent Color)</label>
+                <input type="color" id="themeAccentColor" class="form-input" value="#34c759" onchange="updateThemeVariable('--accent-color', this.value)">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">用户气泡颜色 (Chat)</label>
+                <input type="color" id="themeBubbleUser" class="form-input" value="#95ec69" onchange="updateThemeVariable('--bubble-user', this.value)">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">角色气泡颜色 (Chat)</label>
+                <input type="color" id="themeBubbleChar" class="form-input" value="#ffffff" onchange="updateThemeVariable('--bubble-char', this.value)">
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">重置所有设置</label>
+                <div class="module-card" onclick="resetTheme()" style="justify-content:center; border-color: #ff3b30;">
+                    <span style="color: #ff3b30;">恢复默认</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-screen" id="apiApp">
+        <div class="app-header">
+            <div class="header-btn" onclick="closeApp('apiApp')"><i class="fas fa-chevron-left"></i></div>
+            <div class="header-title">API 设置</div>
+            <div class="header-btn" onclick="saveApiSettings()"><i class="fas fa-check"></i></div>
+        </div>
+        <div class="app-body">
+            <div style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 15px; backdrop-filter: blur(5px);">
+                <div class="form-group">
+                    <label class="form-label">API Endpoint Address</label>
+                    <input type="text" id="apiUrl" class="form-input" placeholder="https://api.example.com/v1">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">API Key</label>
+                    <input type="password" id="apiKey" class="form-input" placeholder="sk-...">
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="app-screen" id="chatApp" style="background: #111;">
+        <div class="app-header" id="chatHeader">
+            <div class="header-title" id="chatHeaderTitle" style="margin-left: 10px;">微信</div>
+            <div class="header-btn" id="chatHeaderRightBtn" style="width: auto;"><i class="fas fa-plus-circle" onclick="openAddContactModal()"></i></div>
+        </div>
+
+        <div class="app-body" style="padding: 0; display:flex; flex-direction:column;">
+            <div id="tabChats" class="chat-tab-content" style="flex:1; overflow-y:auto;">
+                <div id="contactListContainer"></div>
+            </div>
+            
+            <div id="tabMoments" class="chat-tab-content" style="flex:1; overflow-y:auto; display:none;">
+                <div class="moments-header">
+                    <img src="" class="moments-cover" id="momentsCoverDisplay">
+                    <div class="moments-user">
+                        <div class="moments-name" id="momentsNameDisplay">User</div>
+                        <div class="moments-avatar" id="momentsAvatarDisplay"></div>
+                    </div>
+                </div>
+                <div class="moments-feed" style="text-align:center; color:#666; font-size:12px; margin-top:50px;">
+                    <p>--- 朋友圈空空如也 ---</p>
+                </div>
+            </div>
+
+            <div id="tabProfile" class="chat-tab-content" style="flex:1; overflow-y:auto; display:none; padding: 20px;">
+                <div class="module-card" onclick="openMyProfileEdit()">
+                    <div style="display:flex; align-items:center;">
+                        <div class="user-avatar" id="profileAvatarSmall" style="width:60px; height:60px; margin:0; margin-right:15px; box-shadow:none;"></div>
+                        <div class="module-text">
+                            <h3 id="profileNameDisplay">User</h3>
+                            <p id="profileIdDisplay">WeChat ID: user_001</p>
+                        </div>
+                    </div>
+                    <i class="fas fa-chevron-right" style="color:#666"></i>
+                </div>
+                <div class="module-card" style="justify-content:center; margin-top:20px;" onclick="closeApp('chatApp')">
+                    退出应用
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-room" id="chatRoomOverlay">
+            <div class="chat-bg-layer" id="currentChatBg"></div>
+            <div class="app-header" style="background: rgba(30,30,30,0.9); z-index: 10;">
+                <div class="header-btn" onclick="closeChatRoom()"><i class="fas fa-chevron-left"></i></div>
+                <div class="header-title" id="chatRoomTitle">Name</div>
+                <div class="header-btn" onclick="openChatSettings()"><i class="fas fa-ellipsis-h"></i></div>
+            </div>
+            <div class="chat-messages" id="chatMessageArea"></div>
+            <div class="chat-input-area">
+                <input type="text" class="chat-input" id="chatInputBox" placeholder="发送消息...">
+                <div class="chat-send-btn" onclick="sendChatMessage()"><i class="fas fa-paper-plane"></i></div>
+            </div>
+        </div>
+
+        <div class="chat-room" id="chatSettingsOverlay" style="background: #1a1a1a; z-index: 5001;">
+            <div class="app-header">
+                <div class="header-btn" onclick="closeChatSettings()"><i class="fas fa-chevron-left"></i></div>
+                <div class="header-title">资料设置</div>
+                <div class="header-btn" style="width:40px;"></div>
+            </div>
+            <div class="app-body">
+                <div style="text-align:center; margin-bottom:20px;">
+                    <div class="user-avatar" id="settingCharAvatar" style="width:80px; height:80px; margin:0 auto; cursor:pointer;" onclick="triggerChatUpload('avatar')"></div>
+                    <p style="font-size:12px; color:#aaa; margin-top:5px;">点击更换头像</p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">备注名</label>
+                    <input type="text" id="settingCharName" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">聊天背景</label>
+                    <div class="module-card" onclick="triggerChatUpload('bg')" style="padding:15px; justify-content:center;">更换聊天背景图</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">人设/Prompt (不做实际API调用)</label>
+                    <textarea id="settingCharPersona" class="form-input" style="height:100px; resize:none;"></textarea>
+                </div>
+                 <div class="form-group">
+                    <label class="form-label">朋友圈背景</label>
+                    <div class="module-card" onclick="triggerChatUpload('moments')" style="padding:15px; justify-content:center;">更换朋友圈封面</div>
+                </div>
+                <div class="module-card" style="border-color:#ff3b30; justify-content:center;" onclick="deleteCurrentContact()">
+                    <span style="color:#ff3b30;">删除联系人</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-room" id="myProfileOverlay" style="background: #1a1a1a; z-index: 5001;">
+            <div class="app-header">
+                <div class="header-btn" onclick="closeMyProfileEdit()"><i class="fas fa-chevron-left"></i></div>
+                <div class="header-title">个人信息</div>
+                <div class="header-btn" onclick="saveMyProfile()"><i class="fas fa-check"></i></div>
+            </div>
+            <div class="app-body">
+                <div style="text-align:center; margin-bottom:20px;">
+                    <div class="user-avatar" id="editMyAvatar" style="width:80px; height:80px; margin:0 auto; cursor:pointer;" onclick="triggerChatUpload('myAvatar')"></div>
+                    <p style="font-size:12px; color:#aaa; margin-top:5px;">点击更换头像</p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">名字</label>
+                    <input type="text" id="editMyName" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">微信号 / ID</label>
+                    <input type="text" id="editMyID" class="form-input">
+                </div>
+                 <div class="form-group">
+                    <label class="form-label">朋友圈封面</label>
+                    <div class="module-card" onclick="triggerChatUpload('myMomentsBg')" style="padding:15px; justify-content:center;">更换封面</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-tab-bar">
+            <div class="chat-tab-item active" onclick="switchChatTab('Chats', this)"><i class="fas fa-comment"></i><span>微信</span></div>
+            <div class="chat-tab-item" onclick="switchChatTab('Moments', this)"><i class="fas fa-camera-retro"></i><span>朋友圈</span></div>
+            <div class="chat-tab-item" onclick="switchChatTab('Profile', this)"><i class="fas fa-user"></i><span>我</span></div>
+        </div>
+    </div>
+
+    <div class="app-screen" id="musicAppScreen">
+        <div class="app-header">
+            <div class="header-btn" onclick="closeApp('musicAppScreen')"><i class="fas fa-chevron-left"></i></div>
+            <div class="header-title">Music</div>
+            <div class="header-btn" style="width: 40px;"></div>
+        </div>
+        <div class="playlist" id="playlistContainer"></div>
+        <div class="add-song-btn" id="addSongBtn" onclick="openAddSongModal()"><i class="fas fa-plus"></i></div>
+        
+        <div class="player-view" id="fullPlayer">
+            <div class="app-header" style="background:transparent; border:none; width:100%; padding:0;">
+                <div class="header-btn" onclick="toggleFullPlayer(false)"><i class="fas fa-chevron-left"></i></div>
+                <div class="header-title"></div>
+                <div class="header-btn" style="width: 40px;"></div>
+            </div>
+            
+            <div class="cd-wrapper"><img src="" class="cd-img" id="playerCdImg"></div>
+            <div class="player-controls">
+                <div class="track-info"><div class="track-title" id="playerTitle">Title</div><div class="track-artist" id="playerArtist">Artist</div></div>
+                <div class="progress-container"><div class="progress-bar-bg" onclick="seekAudio(event)"><div class="progress-bar-fill" id="progressBar"></div></div><div class="time-labels"><span id="currTime">0:00</span><span id="totalTime">0:00</span></div></div>
+                <div class="btn-group">
+                     <svg class="svg-icon player-svg" style="opacity: 0.3;"><use xlink:href="#icon-loop"></use></svg>
+                    <i class="fas fa-backward-step control-btn" onclick="prevSong()"></i>
+                    <i class="fas fa-play-circle play-pause-btn control-btn" id="mainPlayBtn" onclick="togglePlay()"></i>
+                    <i class="fas fa-forward-step control-btn" onclick="nextSong()"></i>
+                    <div class="control-btn heart-btn" onclick="toggleHeart(this)"><i class="far fa-heart" id="heartIcon" style="font-size: 24px;"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="bgUpload" accept="image/*" onchange="handleImageUpload(this, 'userBg')">
+    <input type="file" id="avatarUpload" accept="image/*" onchange="handleImageUpload(this, 'userAvatar')">
+    <input type="file" id="anniBgUpload" accept="image/*" onchange="handleImageUpload(this, 'anniWidget')">
+    <input type="date" id="datePicker" onchange="updateAnniDate(this)">
+    
+    <div class="modal" id="addSongModal">
+        <div class="modal-content">
+            <h3>添加新歌曲</h3>
+            <input type="text" id="inputTitle" placeholder="歌名">
+            <input type="text" id="inputArtist" placeholder="歌手">
+            <input type="text" id="inputUrl" placeholder="MP3链接">
+            <input type="text" id="inputCover" placeholder="封面链接 (可选)">
+            <div style="text-align: right; margin-top: 20px;">
+                <button class="modal-btn btn-cancel" onclick="closeAddSongModal()">取消</button>
+                <button class="modal-btn btn-save" onclick="saveNewSong()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="createWBModal">
+        <div class="modal-content">
+            <h3>新建世界书</h3>
+            <input type="text" id="wbNameInput" placeholder="世界名称">
+            <div style="text-align: right; margin-top: 20px;">
+                <button class="modal-btn btn-cancel" onclick="document.getElementById('createWBModal').classList.remove('active')">取消</button>
+                <button class="modal-btn btn-save" onclick="createWorldBook()">创建</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal" id="addContactModal">
+        <div class="modal-content">
+            <h3>添加联系人</h3>
+            <input type="text" id="newContactName" placeholder="名字 (Char)">
+            <div style="text-align: right; margin-top: 20px;">
+                <button class="modal-btn btn-cancel" onclick="document.getElementById('addContactModal').classList.remove('active')">取消</button>
+                <button class="modal-btn btn-save" onclick="addNewContact()">添加</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // --- DATABASE KERNEL ---
+    const DB_NAME = "LCC_Phone_OS_DB_V2";
+    const DB_VERSION = 1;
+    let db;
+    function initDB() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+            request.onupgradeneeded = function(event) {
+                const db = event.target.result;
+                if (!db.objectStoreNames.contains('images')) db.createObjectStore('images', { keyPath: 'id' });
+            };
+            request.onsuccess = function(event) { db = event.target.result; resolve(db); };
+            request.onerror = function(event) { reject("DB Error"); };
+        });
+    }
+    function saveImageToDB(id, dataUrl) {
+        return new Promise((resolve, reject) => {
+            if(!db) return reject("DB not initialized");
+            const transaction = db.transaction(['images'], 'readwrite');
+            const store = transaction.objectStore('images');
+            const request = store.put({ id: id, data: dataUrl });
+            request.onsuccess = () => { showToast("已保存"); resolve(); };
+            request.onerror = () => { showToast("保存失败"); reject(); };
+        });
+    }
+    function getImageFromDB(id) {
+        return new Promise((resolve, reject) => {
+            if(!db) return resolve(null);
+            const transaction = db.transaction(['images'], 'readonly');
+            const store = transaction.objectStore('images');
+            const request = store.get(id);
+            request.onsuccess = () => resolve(request.result ? request.result.data : null);
+            request.onerror = () => resolve(null);
+        });
+    }
+
+    // --- SYSTEM & VARIABLES ---
+    const audio = new Audio();
+    let currentSongIndex = 0;
+    let isPlaying = false;
+    const defaultSongs = [{ title: "察觉 TC", artist: "Unknown", url: "https://files.catbox.moe/f02i2d.mp3", cover: "https://i.postimg.cc/FHwCvd46/IMG-9309.jpg" }];
+    let songs = JSON.parse(localStorage.getItem('myPhone_songs')) || defaultSongs;
+    let savedAnniDate = localStorage.getItem('myPhone_anniDate') || '';
+    
+    let currentEditorType = ''; 
+    let currentMemoryModule = ''; 
+    let currentWBId = null; 
+    
+    // Theme Variables
+    function loadTheme() {
+        const accent = localStorage.getItem('LCC_Theme_Accent') || '#34c759';
+        const bUser = localStorage.getItem('LCC_Theme_BubbleUser') || '#95ec69';
+        const bChar = localStorage.getItem('LCC_Theme_BubbleChar') || '#ffffff';
+        document.documentElement.style.setProperty('--accent-color', accent);
+        document.documentElement.style.setProperty('--bubble-user', bUser);
+        document.documentElement.style.setProperty('--bubble-char', bChar);
+        document.getElementById('themeAccentColor').value = accent;
+        document.getElementById('themeBubbleUser').value = bUser;
+        document.getElementById('themeBubbleChar').value = bChar;
+    }
+    function updateThemeVariable(key, value) {
+        document.documentElement.style.setProperty(key, value);
+        if(key === '--accent-color') localStorage.setItem('LCC_Theme_Accent', value);
+        if(key === '--bubble-user') localStorage.setItem('LCC_Theme_BubbleUser', value);
+        if(key === '--bubble-char') localStorage.setItem('LCC_Theme_BubbleChar', value);
+    }
+    function resetTheme() {
+        localStorage.removeItem('LCC_Theme_Accent'); localStorage.removeItem('LCC_Theme_BubbleUser'); localStorage.removeItem('LCC_Theme_BubbleChar');
+        loadTheme(); showToast("已恢复默认");
+    }
+
+    window.onload = async function() {
+        startClock();
+        try { await initDB(); } catch(e) { console.log(e); }
+        await loadAllImages();
+        loadUserData();
+        loadAnniData();
+        renderPlaylist();
+        loadApiSettings();
+        initWorldBooks();
+        loadTheme();
+        initChatApp(); // Load Chat Data
+        
+        if(songs.length > 0) {
+            const lastIndex = localStorage.getItem('LCC_music_lastIndex');
+            if(lastIndex !== null && songs[lastIndex]) loadSong(parseInt(lastIndex), false);
+            else loadSong(0, false);
+        }
+
+        document.getElementById('userName').addEventListener('blur', saveUserData);
+        document.getElementById('userBio').addEventListener('blur', saveUserData);
+        document.getElementById('anniTitle').addEventListener('blur', saveAnniData);
+        document.getElementById('txtImportInput').addEventListener('change', handleTxtImport);
+
+        audio.addEventListener('timeupdate', updateProgress);
+        audio.addEventListener('ended', nextSong); // Auto Play Next
+        audio.addEventListener('play', () => updatePlayState(true));
+        audio.addEventListener('pause', () => updatePlayState(false));
+    };
+
+    function startClock() { setInterval(() => { const now = new Date(); document.getElementById('clock').innerText = now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }); }, 1000); }
+    function triggerUpload(id) { document.getElementById(id).click(); }
+    function showToast(msg) {
+        const t = document.getElementById('toastMsg'); t.innerText = msg; t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2000);
+    }
+    function openApp(id) { document.getElementById(id).classList.add('active'); }
+    function closeApp(id) { document.getElementById(id).classList.remove('active'); }
+
+    // --- CHAT APP LOGIC ---
+    let chatContacts = [];
+    let chatUser = {};
+    let activeChatId = null;
+
+    function initChatApp() {
+        chatContacts = JSON.parse(localStorage.getItem('LCC_Chat_Contacts')) || [];
+        chatUser = JSON.parse(localStorage.getItem('LCC_Chat_User')) || { name: 'User', id: 'user_001', avatar: '', momentsBg: '' };
+        renderContactList();
+        updateChatUserProfile();
+        document.getElementById('chatAvatarUploadInput').addEventListener('change', handleChatImageUpload);
+        document.getElementById('chatBgUploadInput').addEventListener('change', handleChatImageUpload);
+        document.getElementById('momentsBgInput').addEventListener('change', handleChatImageUpload);
+    }
+    function saveChatData() {
+        localStorage.setItem('LCC_Chat_Contacts', JSON.stringify(chatContacts));
+        localStorage.setItem('LCC_Chat_User', JSON.stringify(chatUser));
+    }
+    
+    // Tabs
+    function switchChatTab(tabName, btn) {
+        document.querySelectorAll('.chat-tab-item').forEach(i => i.classList.remove('active'));
+        document.querySelectorAll('.chat-tab-content').forEach(c => c.style.display = 'none');
+        btn.classList.add('active');
+        document.getElementById(`tab${tabName}`).style.display = 'block';
+        
+        const headerTitle = document.getElementById('chatHeaderTitle');
+        const headerBtn = document.getElementById('chatHeaderRightBtn');
+        
+        if(tabName === 'Chats') { 
+            headerTitle.innerText = '微信'; 
+            headerBtn.innerHTML = '<i class="fas fa-plus-circle" onclick="openAddContactModal()"></i>';
+        } else if (tabName === 'Moments') { 
+            headerTitle.innerText = '朋友圈'; 
+            headerBtn.innerHTML = '<i class="fas fa-camera"></i>';
+            renderMomentsHeader();
+        } else { 
+            headerTitle.innerText = '我'; 
+            headerBtn.innerHTML = ''; 
+        }
+    }
+
+    // Contact List
+    function renderContactList() {
+        const container = document.getElementById('contactListContainer');
+        container.innerHTML = '';
+        chatContacts.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'contact-item';
+            const lastMsg = c.messages.length > 0 ? c.messages[c.messages.length-1].text : '暂无消息';
+            div.innerHTML = `
+                <div class="contact-avatar" style="background-image: url('${c.avatar || ''}'); background-color:#333; margin-left:15px;"></div>
+                <div class="contact-info">
+                    <div class="contact-name">${c.name}</div>
+                    <div class="contact-msg">${lastMsg}</div>
+                </div>
+            `;
+            div.onclick = () => openChatRoom(c.id);
+            container.appendChild(div);
+        });
+    }
+    
+    function openAddContactModal() { document.getElementById('addContactModal').classList.add('active'); document.getElementById('newContactName').value = '';}
+    function addNewContact() {
+        const name = document.getElementById('newContactName').value;
+        if(!name) return;
+        const newC = { id: Date.now().toString(), name: name, avatar: '', chatBg: '', momentsBg: '', persona: '', messages: [] };
+        chatContacts.push(newC); saveChatData(); renderContactList();
+        document.getElementById('addContactModal').classList.remove('active');
+    }
+
+    // Chat Room
+    function openChatRoom(id) {
+        const c = chatContacts.find(x => x.id === id); if(!c) return;
+        activeChatId = id;
+        document.getElementById('chatRoomTitle').innerText = c.name;
+        document.getElementById('currentChatBg').style.backgroundImage = c.chatBg ? `url('${c.chatBg}')` : 'none';
+        renderMessages(c);
+        document.getElementById('chatRoomOverlay').classList.add('active');
+    }
+    function closeChatRoom() {
+        document.getElementById('chatRoomOverlay').classList.remove('active');
+        activeChatId = null; renderContactList(); // Refresh list to show last msg
+    }
+    function renderMessages(c) {
+        const area = document.getElementById('chatMessageArea');
+        area.innerHTML = '';
+        c.messages.forEach(m => {
+            const row = document.createElement('div');
+            row.className = `message-row ${m.sender}`;
+            const avatarUrl = m.sender === 'user' ? (chatUser.avatar || '') : (c.avatar || '');
+            const bubble = document.createElement('div'); bubble.className = 'chat-bubble'; bubble.innerText = m.text;
+            const img = document.createElement('div'); img.className = 'chat-avatar-small'; 
+            img.style.backgroundImage = `url('${avatarUrl}')`; img.style.backgroundColor = '#ccc';
+            row.appendChild(img); row.appendChild(bubble);
+            area.appendChild(row);
+        });
+        area.scrollTop = area.scrollHeight;
+    }
+    function sendChatMessage() {
+        const input = document.getElementById('chatInputBox');
+        const text = input.value.trim();
+        if(!text || !activeChatId) return;
+        const c = chatContacts.find(x => x.id === activeChatId);
+        c.messages.push({ sender: 'user', text: text, time: Date.now() });
+        input.value = ''; renderMessages(c); saveChatData();
+    }
+
+    // Chat Settings (Char Info)
+    function openChatSettings() {
+        const c = chatContacts.find(x => x.id === activeChatId);
+        document.getElementById('settingCharName').value = c.name;
+        document.getElementById('settingCharPersona').value = c.persona || '';
+        if(c.avatar) document.getElementById('settingCharAvatar').style.backgroundImage = `url('${c.avatar}')`;
+        else document.getElementById('settingCharAvatar').style.backgroundColor = '#333';
+        document.getElementById('chatSettingsOverlay').classList.add('active');
+    }
+    function closeChatSettings() {
+        const c = chatContacts.find(x => x.id === activeChatId);
+        if(c) {
+            c.name = document.getElementById('settingCharName').value;
+            c.persona = document.getElementById('settingCharPersona').value;
+            document.getElementById('chatRoomTitle').innerText = c.name;
+            saveChatData(); renderContactList();
+        }
+        document.getElementById('chatSettingsOverlay').classList.remove('active');
+    }
+    function deleteCurrentContact() {
+        if(confirm("确定删除此联系人？聊天记录将清空。")) {
+            chatContacts = chatContacts.filter(c => c.id !== activeChatId);
+            saveChatData(); closeChatSettings(); closeChatRoom();
+        }
+    }
+    
+    // User Profile
+    function updateChatUserProfile() {
+        document.getElementById('profileNameDisplay').innerText = chatUser.name;
+        document.getElementById('profileIdDisplay').innerText = `ID: ${chatUser.id}`;
+        document.getElementById('profileAvatarSmall').style.backgroundImage = chatUser.avatar ? `url('${chatUser.avatar}')` : '';
+    }
+    function openMyProfileEdit() {
+        document.getElementById('editMyName').value = chatUser.name;
+        document.getElementById('editMyID').value = chatUser.id;
+        document.getElementById('editMyAvatar').style.backgroundImage = chatUser.avatar ? `url('${chatUser.avatar}')` : '';
+        document.getElementById('myProfileOverlay').classList.add('active');
+    }
+    function saveMyProfile() {
+        chatUser.name = document.getElementById('editMyName').value;
+        chatUser.id = document.getElementById('editMyID').value;
+        saveChatData(); updateChatUserProfile();
+        document.getElementById('myProfileOverlay').classList.remove('active');
+    }
+    function closeMyProfileEdit() { document.getElementById('myProfileOverlay').classList.remove('active'); }
+    
+    // Moments
+    function renderMomentsHeader() {
+        document.getElementById('momentsNameDisplay').innerText = chatUser.name;
+        if(chatUser.avatar) document.getElementById('momentsAvatarDisplay').style.backgroundImage = `url('${chatUser.avatar}')`;
+        if(chatUser.momentsBg) document.getElementById('momentsCoverDisplay').src = chatUser.momentsBg;
+    }
+
+    // Chat Image Handling (Router)
+    let pendingUploadType = '';
+    function triggerChatUpload(type) {
+        pendingUploadType = type;
+        if(type === 'avatar' || type === 'myAvatar') document.getElementById('chatAvatarUploadInput').click();
+        else if(type === 'bg' || type === 'moments' || type === 'myMomentsBg') document.getElementById('chatBgUploadInput').click();
+    }
+    function handleChatImageUpload(e) {
+        const file = e.target.files[0]; if(!file) return;
+        const reader = new FileReader();
+        reader.onload = async function(evt) {
+            const src = evt.target.result;
+            // Compress logic omitted for brevity, using direct src
+            if(pendingUploadType === 'avatar') {
+                const c = chatContacts.find(x => x.id === activeChatId); if(c) { c.avatar = src; document.getElementById('settingCharAvatar').style.backgroundImage = `url('${src}')`; }
+            } else if (pendingUploadType === 'bg') {
+                const c = chatContacts.find(x => x.id === activeChatId); if(c) { c.chatBg = src; document.getElementById('currentChatBg').style.backgroundImage = `url('${src}')`; showToast("聊天背景已更新"); }
+            } else if (pendingUploadType === 'moments') {
+                 const c = chatContacts.find(x => x.id === activeChatId); if(c) { c.momentsBg = src; showToast("角色朋友圈封面已更新"); }
+            } else if (pendingUploadType === 'myAvatar') {
+                chatUser.avatar = src; document.getElementById('editMyAvatar').style.backgroundImage = `url('${src}')`;
+            } else if (pendingUploadType === 'myMomentsBg') {
+                chatUser.momentsBg = src; showToast("我的封面已更新");
+            }
+            saveChatData();
+        };
+        reader.readAsDataURL(file); e.target.value = '';
+    }
+
+    // --- SHARED UTILS (Memory, WB, API) ---
+    function openEditor(type, module) {
+        currentEditorType = type; currentMemoryModule = module;
+        if (type === 'memory') {
+            document.getElementById('memoryMenu').style.display = 'none'; document.getElementById('memoryEditorContainer').classList.add('show');
+            document.getElementById('memoryTextarea').value = localStorage.getItem(`LCC_Memory_${module}`) || '';
+        }
+    }
+    function closeEditorOrApp(appId) {
+        const editor = document.getElementById('memoryEditorContainer');
+        if (editor.classList.contains('show')) { editor.classList.remove('show'); document.getElementById('memoryMenu').style.display = 'block'; } 
+        else closeApp(appId);
+    }
+    function initWorldBooks() { renderWBList(); }
+    function getWBList() { return JSON.parse(localStorage.getItem('LCC_WB_List') || '[]'); }
+    function renderWBList() {
+        const list = getWBList(); const container = document.getElementById('wbList'); container.innerHTML = '';
+        list.forEach((wb) => {
+            const div = document.createElement('div'); div.className = 'module-card';
+            div.innerHTML = `<div style="display:flex; align-items:center;"><div class="module-icon"><i class="fas fa-book"></i></div><div class="module-text"><h3>${wb.name}</h3><p>点击编辑</p></div></div><div class="module-delete" onclick="deleteWorldBook(event, '${wb.id}')"><i class="fas fa-trash"></i></div>`;
+            div.onclick = (e) => { if(!e.target.closest('.module-delete')) openWorldBook(wb.id, wb.name); };
+            container.appendChild(div);
+        });
+    }
+    function openCreateWBModal() { document.getElementById('wbNameInput').value = ''; document.getElementById('createWBModal').classList.add('active'); }
+    function createWorldBook() {
+        const name = document.getElementById('wbNameInput').value; if(!name) return;
+        const list = getWBList(); list.push({ id: 'wb_' + Date.now(), name: name });
+        localStorage.setItem('LCC_WB_List', JSON.stringify(list));
+        document.getElementById('createWBModal').classList.remove('active'); renderWBList();
+    }
+    function deleteWorldBook(e, id) { e.stopPropagation(); if(confirm("删除?")) { const list = getWBList().filter(wb => wb.id !== id); localStorage.setItem('LCC_WB_List', JSON.stringify(list)); renderWBList(); } }
+    function openWorldBook(id, name) {
+        currentEditorType = 'worldbook'; currentWBId = id;
+        document.getElementById('wbListContainer').style.display = 'none'; document.getElementById('wbEditorContainer').classList.add('show');
+        document.getElementById('wbHeaderTitle').innerText = name; document.getElementById('worldBookTextarea').value = localStorage.getItem('LCC_WB_Content_' + id) || '';
+    }
+    function closeWBEditorOrApp() {
+        const editor = document.getElementById('wbEditorContainer');
+        if(editor.classList.contains('show')) { editor.classList.remove('show'); document.getElementById('wbListContainer').style.display = 'block'; document.getElementById('wbHeaderTitle').innerText = '世界书书架'; } 
+        else closeApp('worldBookApp');
+    }
+    function saveCurrentEditor() {
+        let text = '', key = '';
+        if (currentEditorType === 'memory') { text = document.getElementById('memoryTextarea').value; key = `LCC_Memory_${currentMemoryModule}`; }
+        else if (currentEditorType === 'worldbook') { text = document.getElementById('worldBookTextarea').value; key = `LCC_WB_Content_${currentWBId}`; }
+        if(key) { localStorage.setItem(key, text); showToast("内容已保存"); }
+    }
+    function triggerTxtImport() { document.getElementById('txtImportInput').click(); }
+    function handleTxtImport(e) {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const content = e.target.result;
+            if (currentEditorType === 'memory') document.getElementById('memoryTextarea').value = content;
+            else if (currentEditorType === 'worldbook') document.getElementById('worldBookTextarea').value = content;
+        }; reader.readAsText(file); e.target.value = '';
+    }
+    function triggerTxtExport() {
+        let text = '', filename = 'export.txt';
+        if (currentEditorType === 'memory') { text = document.getElementById('memoryTextarea').value; filename = `Memory.txt`; }
+        else if (currentEditorType === 'worldbook') { text = document.getElementById('worldBookTextarea').value; filename = `${document.getElementById('wbHeaderTitle').innerText}.txt`; }
+        const blob = new Blob([text], { type: 'text/plain' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    }
+    function saveApiSettings() { localStorage.setItem('LCC_ApiUrl', document.getElementById('apiUrl').value); localStorage.setItem('LCC_ApiKey', document.getElementById('apiKey').value); closeApp('apiApp'); showToast("API 保存"); }
+    function loadApiSettings() { document.getElementById('apiUrl').value = localStorage.getItem('LCC_ApiUrl') || ''; document.getElementById('apiKey').value = localStorage.getItem('LCC_ApiKey') || ''; }
+    
+    // --- STANDARD UI LOGIC ---
+    function handleImageUpload(input, targetId) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const img = new Image(); img.src = e.target.result;
+                img.onload = async function() {
+                    const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+                    const maxWidth = 1000; let width = img.width; let height = img.height;
+                    if (width > maxWidth) { height *= maxWidth / width; width = maxWidth; }
+                    canvas.width = width; canvas.height = height;
+                    ctx.drawImage(img, 0, 0, width, height);
+                    const data = canvas.toDataURL('image/jpeg', 0.85);
+                    applyImage(targetId, data); await saveImageToDB(targetId, data);
+                };
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+        input.value = '';
+    }
+    async function loadAllImages() {
+        const bg = await getImageFromDB('userBg'); if(bg) applyImage('userBg', bg);
+        const avatar = await getImageFromDB('userAvatar'); if(avatar) applyImage('userAvatar', avatar);
+        const anniBg = await getImageFromDB('anniWidget'); if(anniBg) applyImage('anniWidget', anniBg);
+    }
+    function applyImage(id, src) { if(src) { document.getElementById(id).style.backgroundImage = `url('${src}')`; if(id === 'userBg') document.getElementById(id).style.backgroundColor = 'transparent'; } }
+    function saveUserData() { localStorage.setItem('myPhone_userName', document.getElementById('userName').innerText); localStorage.setItem('myPhone_userBio', document.getElementById('userBio').innerText); }
+    function loadUserData() { const name = localStorage.getItem('myPhone_userName'); const bio = localStorage.getItem('myPhone_userBio'); if(name) document.getElementById('userName').innerText = name; if(bio) document.getElementById('userBio').innerText = bio; }
+    function openDatePicker(e) { e.stopPropagation(); document.getElementById('datePicker').showPicker(); }
+    function updateAnniDate(input) { savedAnniDate = input.value; localStorage.setItem('myPhone_anniDate', savedAnniDate); calculateDays(); }
+    function calculateDays() { if(!savedAnniDate) return; const start = new Date(savedAnniDate); const now = new Date(); start.setHours(0,0,0,0); now.setHours(0,0,0,0); document.querySelector('.anni-days').innerHTML = `${Math.abs(Math.floor((now - start) / (86400000)))}<span>天</span>`; }
+    function saveAnniData() { localStorage.setItem('myPhone_anniTitle', document.getElementById('anniTitle').innerText); }
+    function loadAnniData() { const title = localStorage.getItem('myPhone_anniTitle'); if(title) document.getElementById('anniTitle').innerText = title; calculateDays(); }
+
+    // --- MUSIC ---
+    function openAddSongModal() { document.getElementById('addSongModal').classList.add('active'); }
+    function closeAddSongModal() { document.getElementById('addSongModal').classList.remove('active'); }
+    function saveNewSong() {
+        const title = document.getElementById('inputTitle').value; const artist = document.getElementById('inputArtist').value;
+        const url = document.getElementById('inputUrl').value; let cover = document.getElementById('inputCover').value;
+        if(!title || !url) return; if(!cover) cover = "https://i.postimg.cc/FHwCvd46/IMG-9309.jpg";
+        songs.push({ title, artist, url, cover }); localStorage.setItem('myPhone_songs', JSON.stringify(songs));
+        renderPlaylist(); closeAddSongModal();
+        document.getElementById('inputTitle').value = ""; document.getElementById('inputArtist').value = ""; document.getElementById('inputUrl').value = ""; document.getElementById('inputCover').value = "";
+    }
+    function deleteSong(e, index) {
+        e.stopPropagation(); if(confirm("删除?")) { songs.splice(index, 1); localStorage.setItem('myPhone_songs', JSON.stringify(songs)); renderPlaylist(); }
+    }
+    function renderPlaylist() {
+        const container = document.getElementById('playlistContainer'); container.innerHTML = "";
+        songs.forEach((song, index) => {
+            const div = document.createElement('div'); div.className = 'song-item';
+            div.innerHTML = `<img src="${song.cover}" class="song-cover-small"><div class="song-info"><h4>${song.title}</h4><p>${song.artist}</p></div><div class="song-delete" onclick="deleteSong(event, ${index})"><i class="fas fa-trash"></i></div>`;
+            div.onclick = () => { if(index !== currentSongIndex) loadSong(index, true); toggleFullPlayer(true); }; 
+            container.appendChild(div);
+        });
+    }
+    function loadSong(index, autoPlay) {
+        if(index < 0 || index >= songs.length) return;
+        currentSongIndex = index; localStorage.setItem('LCC_music_lastIndex', index);
+        const song = songs[index]; audio.src = song.url;
+        document.getElementById('playerTitle').innerText = song.title; document.getElementById('playerArtist').innerText = song.artist; document.getElementById('playerCdImg').src = song.cover;
+        document.getElementById('islandTitle').innerText = song.title; document.getElementById('islandArtist').innerText = song.artist; document.getElementById('islandCover').src = song.cover;
+        autoPlay ? audio.play().catch(e=>console.log(e)) : updatePlayState(false);
+    }
+    function togglePlay(e) { if(e) e.stopPropagation(); if(songs.length === 0) return; audio.paused ? audio.play() : audio.pause(); }
+    function updatePlayState(playing) {
+        isPlaying = playing;
+        const iconClass = playing ? 'fa-pause-circle' : 'fa-play-circle'; const iconClassSmall = playing ? 'fa-pause' : 'fa-play';
+        document.getElementById('mainPlayBtn').className = `fas ${iconClass} play-pause-btn control-btn`;
+        document.getElementById('islandPlayBtn').className = `fas ${iconClassSmall} control-btn`;
+        const cd = document.getElementById('playerCdImg'); const island = document.getElementById('dynamicIsland');
+        if(playing) { cd.classList.add('playing'); island.classList.add('playing'); cd.style.animationPlayState = 'running'; }
+        else { cd.classList.remove('playing'); cd.style.animationPlayState = 'paused'; island.classList.remove('playing'); }
+    }
+    function prevSong() { if(songs.length === 0) return; let n = currentSongIndex - 1; if(n < 0) n = songs.length - 1; loadSong(n, true); }
+    function nextSong() { if(songs.length === 0) return; let n = currentSongIndex + 1; if(n >= songs.length) n = 0; loadSong(n, true); }
+    function toggleHeart(btn) { btn.classList.toggle('active'); const icon = btn.querySelector('i'); icon.classList.toggle('fas'); icon.classList.toggle('far'); }
+    function updateProgress() {
+        const percent = (audio.currentTime / audio.duration) * 100 || 0; document.getElementById('progressBar').style.width = percent + '%';
+        document.getElementById('currTime').innerText = formatTime(audio.currentTime); document.getElementById('totalTime').innerText = formatTime(audio.duration);
+    }
+    function seekAudio(e) { if(!audio.duration) return; audio.currentTime = (e.offsetX / e.currentTarget.clientWidth) * audio.duration; }
+    function formatTime(s) { if(isNaN(s) || !isFinite(s)) return "0:00"; const min = Math.floor(s / 60); const sec = Math.floor(s % 60); return `${min}:${sec < 10 ? '0'+sec : sec}`; }
+    function toggleFullPlayer(show) { 
+        const p = document.getElementById('fullPlayer'); const b = document.getElementById('addSongBtn'); 
+        if(show) { p.classList.add('show'); b.classList.add('hidden'); } else { p.classList.remove('show'); b.classList.remove('hidden'); }
+    }
+    document.getElementById('dynamicIsland').addEventListener('click', function(e) { if(e.target.closest('.control-btn')) return; if(this.classList.contains('expanded')) this.classList.remove('expanded'); else if(songs.length > 0) this.classList.add('expanded'); });
+
+</script>
+</body>
+</html>
